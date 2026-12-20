@@ -8,6 +8,15 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node --env-file-if-exists=.env scripts/build.js",
+    "cloud": "npm run build && node scripts/preview.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "esbuild": "0.28.2"
   }
 }

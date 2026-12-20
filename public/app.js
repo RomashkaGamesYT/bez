@@ -41,6 +41,30 @@ function tell(msg, undo = "") {
 }
 async function api(action, p = {}) {
   if (demo) return demo(action, p);
+  if (document.querySelector('script[src="cloud.js"]') && !window.bezCloud) {
+    throw Error("Не удалось загрузить Supabase. Обнови страницу");
+  }
+  if (window.bezCloud) {
+    try {
+      const result = await window.bezCloud(action, p);
+      if (result.needsHandle) {
+        state = null;
+        dialog.close();
+        app.innerHTML = `<div class="auth"><div class="logo">${logo}</div><div class="postcard">${stamp(0)}</div>
+        <h1>Адрес ящика</h1><p>Выбери свободный адрес для получения писем.</p>
+        <form id="claim"><label>Адрес<input name="handle" required pattern="[A-Za-z0-9_]{3,24}" placeholder="3–24 символа, латиница, цифры или _"></label><button class="red">Создать ящик</button></form>${button("logout", "Выйти", "log-out")}</div>`;
+        throw Error("Выбери адрес ящика");
+      }
+      return result;
+    } catch (e) {
+      if (e.message === "Войди в почту") {
+        state = null;
+        dialog.close();
+        auth();
+      }
+      throw e;
+    }
+  }
   const r = await fetch("/api/" + action, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Post": "1" },
@@ -175,7 +199,7 @@ async function start() {
   try {
     await home("inbox");
     if (address && !demo && location.search) {
-      history.replaceState({}, "", "/");
+      history.replaceState({}, "", location.pathname);
       compose({ to: address });
       address = null;
     }
@@ -333,7 +357,8 @@ async function act(a, id) {
       break;
     case "copy": {
       if (demo) return tell("Ссылка появится после регистрации");
-      const link = location.origin + "/?to=" + state.me.handle;
+      const link =
+        location.origin + location.pathname + "?to=" + state.me.handle;
       try {
         await navigator.clipboard.writeText(link);
         if (dialog.open) dialog.close();
@@ -351,8 +376,18 @@ async function submit(form) {
   switch (form.id) {
     case "login":
     case "register":
-      await api(form.id, p);
+    case "claim": {
+      const result = await api(form.id, p);
+      if (result.confirm) {
+        auth();
+        modal(
+          "<h2>Проверь почту</h2><p>Если адрес доступен для регистрации, на него придёт ссылка. Подтверди email и войди в свой ящик.</p>" +
+            button("close", "Понятно", "", "soft"),
+        );
+        return;
+      }
       return start();
+    }
     case "settings":
       await api("settings", p);
       await refresh();
